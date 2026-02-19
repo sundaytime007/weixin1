@@ -1,0 +1,36 @@
+name: ai_wechat
+description: AI Personality Chat App — WeChat-style UI with AI backend integration.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── State management ────────────────────────────────────────────────────────
+  provider: ^6.1.2
+
+  # ── HTTP client (works on web/mobile/desktop) ────────────────────────────────
+  dio: ^5.4.3
+
+  # ── Local storage (uses localStorage on web, file-based on mobile) ───────────
+  shared_preferences: ^2.2.3
+
+  # ── Utilities ────────────────────────────────────────────────────────────────
+  intl: ^0.19.0
+  uuid: ^4.4.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Uncomment and add image files when you place avatars in assets/images/
+  # assets:
+  #   - assets/images/
