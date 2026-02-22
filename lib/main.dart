@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'config/app_config.dart';
 import 'providers/chat_provider.dart';
+import 'providers/friends_provider.dart';
 import 'theme/app_theme.dart';
 import 'pages/home_page.dart';
 import 'layout/desktop_layout.dart';
@@ -9,8 +10,15 @@ import 'layout/desktop_layout.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => ChatProvider()..loadMessages(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => ChatProvider()..loadMessages(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => FriendsProvider()..load(),
+        ),
+      ],
       child: const AiWeChatApp(),
     ),
   );

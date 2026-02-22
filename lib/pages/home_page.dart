@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/friends_provider.dart';
 import '../theme/app_theme.dart';
 import 'chat_list_page.dart';
+import 'contacts_page.dart';
 import 'profile_page.dart';
 
 /// Mobile navigation shell — four-tab WeChat-style bottom bar.
-///
-/// Only "微信" (chats) and "我" (profile) are active.
-/// 通讯录 and 发现 show a placeholder screen; keeping them preserves
-/// the authentic WeChat tab layout without distracting from the AI chat.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -20,7 +19,7 @@ class _HomePageState extends State<HomePage> {
 
   static const _pages = <Widget>[
     ChatListPage(),
-    _DisabledPage(title: '通讯录'),
+    ContactsPage(),
     _DisabledPage(title: '发现'),
     ProfilePage(),
   ];
@@ -32,40 +31,79 @@ class _HomePageState extends State<HomePage> {
         index: _currentIndex,
         children: _pages,
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (i) {
-          // Tabs 1 & 2 are disabled
-          if (i == 1 || i == 2) return;
-          setState(() => _currentIndex = i);
+      bottomNavigationBar: Consumer<FriendsProvider>(
+        builder: (context, friendsProvider, _) {
+          final unread = friendsProvider.totalUnread;
+          return BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (i) {
+              if (i == 2) return; // 发现 still disabled
+              setState(() => _currentIndex = i);
+            },
+            items: [
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.chat_bubble_outline),
+                activeIcon: Icon(Icons.chat_bubble),
+                label: '微信',
+              ),
+              BottomNavigationBarItem(
+                icon: _BadgedIcon(icon: Icons.contacts_outlined, badgeCount: unread),
+                activeIcon: _BadgedIcon(icon: Icons.contacts, badgeCount: unread),
+                label: '通讯录',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.explore_outlined, color: Colors.grey[400]),
+                label: '发现',
+              ),
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline),
+                activeIcon: Icon(Icons.person),
+                label: '我',
+              ),
+            ],
+          );
         },
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline),
-            activeIcon: Icon(Icons.chat_bubble),
-            label: '微信',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              Icons.contacts_outlined,
-              color: Colors.grey[400],
-            ),
-            label: '通讯录',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              Icons.explore_outlined,
-              color: Colors.grey[400],
-            ),
-            label: '发现',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: '我',
-          ),
-        ],
       ),
+    );
+  }
+}
+
+/// Badge overlay for tab bar icons showing unread count.
+class _BadgedIcon extends StatelessWidget {
+  final IconData icon;
+  final int badgeCount;
+
+  const _BadgedIcon({required this.icon, required this.badgeCount});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon),
+        if (badgeCount > 0)
+          Positioned(
+            top: -4,
+            right: -8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: Colors.red,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              constraints: const BoxConstraints(minWidth: 16, minHeight: 14),
+              child: Text(
+                badgeCount > 99 ? '99+' : '$badgeCount',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

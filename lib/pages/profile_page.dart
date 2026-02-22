@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../config/app_config.dart';
 import '../providers/chat_provider.dart';
+import '../providers/friends_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/avatar_widget.dart';
+import 'add_friend_page.dart';
 
-/// "我" (Me) profile page — mirrors WeChat's personal settings screen.
-/// Only features relevant to this AI chat app are kept; others are placeholders.
+/// "我" (Me) profile page — shows real user ID and supports name editing.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -19,6 +21,21 @@ class ProfilePage extends StatelessWidget {
         children: [
           // ── User card ──────────────────────────────────────────────────────
           _UserCard(),
+
+          const SizedBox(height: 10),
+
+          // ── Add friend shortcut ────────────────────────────────────────────
+          _SectionCard(children: [
+            _Tile(
+              icon: Icons.person_add_outlined,
+              iconColor: AppTheme.primary,
+              label: '添加好友',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AddFriendPage()),
+              ),
+            ),
+          ]),
 
           const SizedBox(height: 10),
 
@@ -66,7 +83,7 @@ class ProfilePage extends StatelessWidget {
             _Tile(
               icon: Icons.delete_outline,
               iconColor: Colors.red,
-              label: '清空聊天记录',
+              label: '清空 AI 聊天记录',
               labelColor: Colors.red,
               onTap: () => _confirmClear(context),
             ),
@@ -101,7 +118,6 @@ class ProfilePage extends StatelessWidget {
           children: [
             _InfoRow('接口地址', AppConfig.apiBaseUrl),
             _InfoRow('聊天端点', AppConfig.chatEndpoint),
-            _InfoRow('用户 ID', AppConfig.userId),
             _InfoRow('Bot 名称', AppConfig.botName),
             const SizedBox(height: 12),
             const Text(
@@ -125,7 +141,7 @@ class ProfilePage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('清空聊天记录'),
-        content: const Text('确定要清空所有聊天记录吗？此操作不可撤销。'),
+        content: const Text('确定要清空所有 AI 聊天记录吗？此操作不可撤销。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -143,7 +159,7 @@ class ProfilePage extends StatelessWidget {
       context.read<ChatProvider>().clearChat();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('聊天记录已清空'),
+          content: Text('AI 聊天记录已清空'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -151,47 +167,116 @@ class ProfilePage extends StatelessWidget {
   }
 }
 
-// ── Sub-widgets ───────────────────────────────────────────────────────────────
+// ── User card ─────────────────────────────────────────────────────────────────
 
 class _UserCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      child: Row(
-        children: [
-          const UserAvatar(radius: 32),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppConfig.userName,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
-                  ),
+    return Consumer<FriendsProvider>(
+      builder: (context, provider, _) {
+        final user = provider.currentUser;
+        final name = user?.name ?? AppConfig.userName;
+        final userId = user?.id ?? '加载中…';
+
+        return Container(
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Row(
+            children: [
+              const UserAvatar(radius: 32),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    GestureDetector(
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: userId));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('微信号已复制'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                      child: Row(
+                        children: [
+                          Text(
+                            '微信号: $userId',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.copy,
+                              size: 14, color: AppTheme.textSecondary),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '微信号: ${AppConfig.userId}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              // Edit name button
+              IconButton(
+                icon: const Icon(Icons.edit_outlined,
+                    color: AppTheme.textSecondary),
+                onPressed: () => _editName(context, provider, name),
+              ),
+            ],
           ),
-          const Icon(Icons.chevron_right, color: AppTheme.textSecondary),
+        );
+      },
+    );
+  }
+
+  Future<void> _editName(
+    BuildContext context,
+    FriendsProvider provider,
+    String currentName,
+  ) async {
+    final controller = TextEditingController(text: currentName);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('修改昵称'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 20,
+          decoration: const InputDecoration(
+            hintText: '输入新昵称',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('保存'),
+          ),
         ],
       ),
     );
+    if (newName != null && newName.isNotEmpty && context.mounted) {
+      await provider.updateUserName(newName);
+    }
   }
 }
+
+// ── Sub-widgets ───────────────────────────────────────────────────────────────
 
 class _SectionCard extends StatelessWidget {
   final List<Widget> children;
